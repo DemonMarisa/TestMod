@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Import tModLoader mod properties -->
+	<Import Project="..\tModLoader.targets" />
+
+	<!-- General -->
+	<PropertyGroup>
+		
+	</PropertyGroup>
+	<ItemGroup>
+	  <AdditionalFiles Remove="Core\CalGraphics\**" />
+	  <Compile Remove="Core\CalGraphics\**" />
+	  <EmbeddedResource Remove="Core\CalGraphics\**" />
+	  <None Remove="Core\CalGraphics\**" />
+	</ItemGroup>
+
+	<!-- References -->
+	<ItemGroup>
+	  <Folder Include="Content\NPCs\HostileNPC\TestWorm\" />
+	  <Folder Include="Content\Proj\Melee\" />
+	  <Folder Include="Core\ILEditingStuff\" />
+	</ItemGroup>
+
+</Project>

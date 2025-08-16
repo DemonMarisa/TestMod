@@ -1,0 +1,54 @@
+Items: {
+	TestShizukuSword: {
+		DisplayName: Test Shizuku Sword
+		Tooltip: ""
+	}
+
+	TestFulgurationHalberd: {
+		DisplayName: Test Fulguration Halberd
+		Tooltip: ""
+	}
+
+	Test: {
+		DisplayName: Test
+		Tooltip: ""
+	}
+
+	NewFulgurationHalberd: {
+		DisplayName: New Fulguration Halberd
+		Tooltip: ""
+	}
+
+	R99: {
+		DisplayName: R99
+		Tooltip: ""
+	}
+}
+
+Projectiles: {
+	TestShizukuSwordProj.DisplayName: Test Shizuku Sword Proj
+	TestBlueAura.DisplayName: Test Blue Aura
+	ExamplePixelRendererProj.DisplayName: Example Pixel Renderer Proj
+	ExampleRopeProj.DisplayName: Example Rope Proj
+}
+
+Configs: {
+	TestConfig: {
+		DisplayName: Test Config
+
+		ParticleLimit: {
+			Label: Particle Limit
+			Tooltip: ""
+		}
+
+		After: {
+			Label: After
+			Tooltip: ""
+		}
+	}
+}
+
+Content: {
+	Projectiles.Melee.TestFulgurationHalberdProj.DisplayName: Test Fulguration Halberd Proj
+	Projectile.Ranged.R99HeldProj.DisplayName: R99 Held Proj
+}

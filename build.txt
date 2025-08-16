@@ -1,0 +1,3 @@
+displayName = TestMod
+author = DemonMarisa
+version = 0.1
