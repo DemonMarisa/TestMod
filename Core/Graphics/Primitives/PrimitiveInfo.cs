@@ -39,6 +39,7 @@ namespace TestMod.Core.Graphics.Primitives
 
         /// <summary>
         /// 渲染时接收的shader
+        /// 使用自定义shader的时候一定要记得有matrix uWorldViewProjection属性，因为像素化渲染与常规渲染所使用的矩阵不同
         /// </summary>
         public readonly MiscShaderData Shader = Shader;
 

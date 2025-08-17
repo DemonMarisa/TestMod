@@ -33,7 +33,7 @@ namespace TestMod.Content.Items
             Item.noMelee = true;
             Item.noUseGraphic = true;
             Item.autoReuse = true;
-            Item.shoot = ModContent.ProjectileType<TestShizukuSwordProj>();
+            // Item.shoot = ModContent.ProjectileType<TestShizukuSwordProj>();
             Item.UseSound = SoundID.Item82;
             Item.shootSpeed = 12f;
         }

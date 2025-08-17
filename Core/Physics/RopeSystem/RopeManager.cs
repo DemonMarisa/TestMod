@@ -48,7 +48,7 @@ namespace TestMod.Core.Physics.RopeSystem
                 ActiveRope[i].BaseUpdate();
             }
 
-            // 移除生命周期已结束的粒子
+            // 移除需要删除的绳子
             ActiveRope.RemoveAll(rope =>
             {
                 if (rope.ShouldKill)
@@ -66,22 +66,17 @@ namespace TestMod.Core.Physics.RopeSystem
             // 调用源
             orig(self);
 
-            if (Main.dedServ)
-                return;
-
-            if (ActiveRope.Count == 0)
-                return;
-
-            #region 渲染粒子
+            #region 渲染绳子
+            Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
             for (int i = 0; i < ActiveRope.Count; i++)
             {
-                Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 
                 ActiveRope[i].Draw();
 
-                Main.spriteBatch.End();
             }
+            Main.spriteBatch.End();
             #endregion
+
         }
     }
 }

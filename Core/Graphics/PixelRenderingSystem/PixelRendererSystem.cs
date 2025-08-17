@@ -53,7 +53,7 @@ namespace TestMod.Core.Graphics.PixelRenderingSystem
 
         #region 获取渲染信息
 
-        public void DrawToTargets(On_Main.orig_CheckMonoliths orig)
+        public static void DrawToTargets(On_Main.orig_CheckMonoliths orig)
         {
             if (Main.gameMenu)
             {
@@ -89,10 +89,12 @@ namespace TestMod.Core.Graphics.PixelRenderingSystem
             // 以半分辨率预渲染目标
             DrawPrimsToRenderTarget(BehindProjectileTarget, BehindProjectileDraw);
             DrawPrimsToRenderTarget(AfterProjectileTarget, AfterProjectileDraw);
-
+            
             Main.graphics.GraphicsDevice.SetRenderTargets(null);
 
             CurrentlyRendering = false;
+
+            orig();
         }
         #endregion
 

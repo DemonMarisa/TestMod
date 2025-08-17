@@ -6,6 +6,7 @@ using System.Transactions;
 using Terraria;
 using Terraria.Graphics.Effects;
 using Terraria.Graphics.Shaders;
+using Terraria.ModLoader;
 using TestMod.Assets;
 using TestMod.Core.Graphics.PixelRenderingSystem;
 using TestMod.Core.Utilities;
@@ -29,19 +30,6 @@ namespace TestMod.Core.Graphics.Primitives
 
             PrivateRender(primitiveInfo);
         }
-
-        /// <summary>
-        /// 整体方法调用
-        /// 不使用自定义shader，只使用材质
-        /// </summary>
-        /// <param name="primitiveInfo">渲染要使用的信息, 详情请查看 <see cref="PrimitiveInfo"/> <br/></param>
-        public static void RenderTrail(PrimitiveInfo primitiveInfo, Texture2D texture)
-        {
-            if (!SafetyChecks(primitiveInfo))
-                return;
-
-            PrivateRender(primitiveInfo, texture);
-        }
         #endregion
 
         #region 片源绘制
@@ -56,13 +44,20 @@ namespace TestMod.Core.Graphics.Primitives
             #region 渲染状态配置
             // 光栅化设置：
             // CullNone：禁用背面剔除
+            // 用于测试的线框模式绘制
+            /*
+            RasterizerState rasterizerState = new RasterizerState();
+            rasterizerState.CullMode = CullMode.None;
+            rasterizerState.FillMode = FillMode.WireFrame;
+            Main.instance.GraphicsDevice.RasterizerState = rasterizerState;
+            */
             Main.instance.GraphicsDevice.RasterizerState = RasterizerState.CullNone;
             // ScissorTestEnable=true + ScissorRectangle：启用硬件屏幕裁剪
             // 自动丢弃屏幕外图元片段，减少像素着色器执行
             Main.instance.GraphicsDevice.RasterizerState.ScissorTestEnable = true;
             Main.instance.GraphicsDevice.ScissorRectangle = new Rectangle(0, 0, Main.screenWidth, Main.screenHeight);
             #endregion
-            
+
             #region 屏幕矩阵计算
             Matrix view;
             Matrix projection;
@@ -79,6 +74,7 @@ namespace TestMod.Core.Graphics.Primitives
             var shaderToUse = primitiveInfo.Shader ?? GameShaders.Misc["TestMod:StandardPrimitiveShader"];
             // 着色器配置：查询并设置shader中的值，这样uWorldViewProjection的值就被设置成了view * projection的值。
             // 注意，参数类型必须匹配，而且你不能向shader里没有被声明的参数赋值，否则就会出现NullReference等异常。
+            // Main.instance.GraphicsDevice.Textures[0] = TextureRegistry.ShizukuSwordTrail.Value;
             shaderToUse.Shader.Parameters["uWorldViewProjection"].SetValue(view * projection);
             // 应用时机：Apply() 将着色器状态提交到GPU渲染管线
             shaderToUse.Apply();
@@ -91,69 +87,9 @@ namespace TestMod.Core.Graphics.Primitives
             #endregion
 
             // 自动生成三角形并绘制
-            Main.graphics.GraphicsDevice.DrawUserPrimitives(
-                PrimitiveType.TriangleStrip, 
-                AssignVerticesTrail(primitiveInfo, validPositions, validRot).ToArray(), 
-                0,
-                AssignVerticesTrail(primitiveInfo, validPositions, validRot).Count - 2
-                );
-        }
-        #endregion
-
-        #region 不使用自定义shader的绘制
-        /// <summary>
-        /// 实际渲染部分
-        /// 不使用自定义shader的绘制
-        /// 只需要传进来一个贴图即可
-        /// 必须手动套用新矩阵，不然会出现问题，以后要全部换成shader绘制
-        /// </summary>
-        /// <param name="primitiveInfo">渲染要使用的信息, 详情请查看 <see cref="PrimitiveInfo"/> <br/></param>
-        public static void PrivateRender(PrimitiveInfo primitiveInfo, Texture2D texture)
-        {
-            #region 渲染状态配置
-            // 光栅化设置：
-            // CullNone：禁用背面剔除
-            Main.instance.GraphicsDevice.RasterizerState = RasterizerState.CullNone;
-            // ScissorTestEnable=true + ScissorRectangle：启用硬件屏幕裁剪
-            // 自动丢弃屏幕外图元片段，减少像素着色器执行
-            Main.instance.GraphicsDevice.RasterizerState.ScissorTestEnable = true;
-            Main.instance.GraphicsDevice.ScissorRectangle = new Rectangle(0, 0, Main.screenWidth, Main.screenHeight);
-            #endregion
-            #region 矩阵替换
-            Matrix view, projection;
-            
-            // 计算矩阵
-            if (primitiveInfo.Pixelate)
-                CalcuatePixelatedPerspectiveMatrices(out view, out projection);
-            else
-                TestModUtilities.CalculatePerspectiveMatricies(out view, out projection);
-
-            BaseEffect = BaseEffect ?? new BasicEffect(Main.graphics.GraphicsDevice) { VertexColorEnabled = true, TextureEnabled = false };
-            Effect effect = BaseEffect;
-
-            BaseEffect.View = view;
-            BaseEffect.Projection = projection;
-            #endregion
-
-            #region 生成需要的旋转和位置
-            List<Vector2> validPositions;
-            List<float> validRot;
-            AssignPointsRectangleTrail(primitiveInfo, out validPositions, out validRot);
-            #endregion
-            
-            foreach (EffectPass pass in effect.CurrentTechnique.Passes)
-            {
-                pass.Apply();
-                Main.graphics.GraphicsDevice.Textures[0] = texture;
-                // 自动生成三角形并绘制
-                Main.graphics.GraphicsDevice.DrawUserPrimitives(
-                    PrimitiveType.TriangleStrip,
-                    AssignVerticesTrail(primitiveInfo, validPositions, validRot).ToArray(),
-                    0,
-                    AssignVerticesTrail(primitiveInfo, validPositions, validRot).Count - 2
-                    );
-            }
-
+            Main.graphics.GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleStrip, 
+                AssignVerticesTrail(primitiveInfo, validPositions, validRot).ToArray(), 0,
+                AssignVerticesTrail(primitiveInfo, validPositions, validRot).Count - 2);
         }
         #endregion
 

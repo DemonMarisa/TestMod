@@ -7,7 +7,6 @@ using Terraria.DataStructures;
 using Terraria.ModLoader;
 using TestMod.Assets;
 using TestMod.Content.Ropes;
-using TestMod.Core.Graphics.Primitives;
 using TestMod.Core.Physics.RopeSystem;
 using TestMod.Core.Utilities;
 
