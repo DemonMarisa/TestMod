@@ -18,7 +18,6 @@
 	<ItemGroup>
 	  <Folder Include="Content\NPCs\HostileNPC\TestWorm\" />
 	  <Folder Include="Content\Proj\Melee\" />
-	  <Folder Include="Core\Metaballs\" />
 	</ItemGroup>
 
 </Project>

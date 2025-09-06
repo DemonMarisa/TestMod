@@ -1,10 +1,14 @@
 ﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using Terraria;
+using Terraria.Graphics.Shaders;
 
 namespace TestMod.Core.Utilities
 {
@@ -108,6 +112,28 @@ namespace TestMod.Core.Utilities
             return (float)Math.Sqrt(distanceX * distanceX + distanceY * distanceY);
         }
 
+        // Cached for efficiency purposes.
+        internal static readonly FieldInfo UImageFieldMisc0 = typeof(MiscShaderData).GetField("_uImage0", BindingFlags.NonPublic | BindingFlags.Instance);
+        internal static readonly FieldInfo UImageFieldMisc1 = typeof(MiscShaderData).GetField("_uImage1", BindingFlags.NonPublic | BindingFlags.Instance);
+        internal static readonly FieldInfo UImageFieldArmor = typeof(ArmorShaderData).GetField("_uImage", BindingFlags.NonPublic | BindingFlags.Instance);
 
+        /// <summary>
+        /// Manually sets the texture of a <see cref="MiscShaderData"/> instance, since vanilla's implementation only supports strings that access vanilla textures.
+        /// </summary>
+        /// <param name="shader">The shader to bind the texture to.</param>
+        /// <param name="texture">The texture to bind.</param>
+        public static MiscShaderData SetShaderTexture(this MiscShaderData shader, Asset<Texture2D> texture, int index = 1)
+        {
+            switch (index)
+            {
+                case 0:
+                    UImageFieldMisc0.SetValue(shader, texture);
+                    break;
+                case 1:
+                    UImageFieldMisc1.SetValue(shader, texture);
+                    break;
+            }
+            return shader;
+        }
     }
 }

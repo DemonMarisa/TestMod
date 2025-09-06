@@ -128,6 +128,11 @@ namespace TestMod.Core.Graphics.PixelRenderingSystem
                     BehindProjectileTarget.Dispose();
 
                 BehindProjectileTarget = new RenderTarget2D(Main.graphics.GraphicsDevice, Main.screenWidth / 2, Main.screenHeight / 2);
+
+                if (AfterProjectileTarget != null && !AfterProjectileTarget.IsDisposed)
+                    AfterProjectileTarget.Dispose();
+
+                AfterProjectileTarget = new RenderTarget2D(Main.graphics.GraphicsDevice, Main.screenWidth / 2, Main.screenHeight / 2);
             });
         }
         #endregion

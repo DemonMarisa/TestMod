@@ -8,7 +8,9 @@ using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using TestMod.Content.Proj.Typeless;
 using TestMod.Core.GlobalInstances.Players.DrawLayer;
+using TestMod.Core.Graphics.PixelRenderingSystem;
 using TestMod.Core.Physics.RopeSystem;
 using TestMod.Core.Utilities;
 
@@ -39,7 +41,8 @@ namespace TestMod.Content.Items
         public override bool AltFunctionUse(Player player) => true;
         public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback)
         {
-            return base.Shoot(player, source, position, velocity, type, damage, knockback);
+            Projectile.NewProjectile(source, Main.MouseWorld, Vector2.Zero, ModContent.ProjectileType<ExamplePixelRendererProj>(),0,0,player.whoAmI);
+            return false;
         }
         public override bool? UseItem(Player player)
         {
@@ -57,26 +60,14 @@ namespace TestMod.Content.Items
             Main.NewText("projection : " + projection);
             Main.NewText("view * projection : " + view * projection);
             */
+            /*
             for (int i =0; i < RopeManager.ActiveRope.Count; i++)
             {
                 RopeManager.ActiveRope[i].ShouldKill = true;
             }
+            */
+            Main.NewText("BehindProjectileTarget : " + PixelRendererSystem.BehindProjectileTarget.Width + PixelRendererSystem.BehindProjectileTarget.Height);
             return true;
-        }
-
-        public static void CalcuatePixelatedPerspectiveMatrices(out Matrix viewMatrix, out Matrix projectionMatrix)
-        {
-            // 正交投影：将3D空间线性映射到2D屏幕
-            // 参数解释：(left, right, bottom, top, zNear, zFar)
-            // 坐标系：屏幕左上角(0, 0)，右下角(screenWidth, screenHeight)
-
-            // 由于缩放，正常的变换计算不适用于像素化图元。
-            // 使用正交投影
-            projectionMatrix = Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, -1, 1);
-            // 禁用透视变换
-            // 视图矩阵：Matrix.Identity（单位矩阵）
-            // 含义：不使用任何视图变换，直接使用屏幕坐标
-            viewMatrix = Matrix.Identity;
         }
     }
 }

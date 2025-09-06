@@ -1,0 +1,317 @@
+﻿太长不看省流：
+SpriteBatch与DrawUserPrimitives区别是主要问题
+具体查看3.1
+
+
+高级渲染系统中的原生顶点绘制行为分析及校正报告
+摘要与诊断
+1.1. 核心问题陈述
+用户所提交的 PixelRendererSystem 代码旨在通过 RenderTarget2D 实现一种像素化渲染效果。该系统成功地使用 Main.spriteBatch.Draw 将全分辨率内容绘制到半分辨率目标上，并最终将像素化的结果呈现到屏幕上。然而，当用户尝试在其自定义的 DrawPixelated 方法中，使用 Main.graphics.GraphicsDevice.DrawUserPrimitives 进行顶点绘制时，其绘制结果出现了显著的异常：图形不仅被放大，且其原点似乎被锚定在屏幕的左上角 (0, 0)，从而导致了错误的缩放和位置表现。这种异常行为与 spriteBatch 的正确渲染形成了鲜明对比，表明两种渲染方法在内部处理上存在根本差异。
+
+1.2. 高级诊断
+该问题并非源于 PixelRendererSystem 架构的缺陷，而是由于对 MonoGame/XNA 渲染管线的理解不完整。Main.spriteBatch.Draw 作为一个高级封装，其 Begin 方法隐式或显式地负责了所有必要的坐标变换。在 tModLoader 游戏中，Main.spriteBatch.Begin 通常会接收 Main.GameViewMatrix.TransformationMatrix 作为其变换矩阵参数 ，从而将世界坐标系中的顶点数据正确地转换为相机视角下的屏幕坐标。   
+
+与此形成对比的是，DrawUserPrimitives 是一个低级别的方法，它绕过了 SpriteBatch 的所有便利功能，直接向图形设备提交顶点数据。这意味着，所有从物体局部空间到世界空间、再到视口空间，最终到裁剪空间的变换，都必须由开发者手动管理和应用 。用户在    
+
+PrivateRender 函数中仅进行了 DrawPos - Main.screenPosition 的平移操作，这是一种手动从世界空间到屏幕空间的初步尝试，但它完全忽略了相机矩阵中至关重要的旋转和缩放分量 。因此，当未经过完整变换的顶点数据被传递给    
+
+DrawUserPrimitives 时，图形处理器(GPU) 默认将其解释为已经处于裁剪空间或屏幕空间，导致了意料之外的放大和错位。用户观察到的“四倍缩放”现象，正是因为世界坐标（例如，以像素为单位）被错误地映射到了归一化的设备坐标（NDC），而 NDC 的范围通常是 -1.0 到 1.0，这种不匹配导致了巨大的渲染偏差。
+
+1.3. 解决方案概述
+解决该问题的核心在于为 DrawUserPrimitives 调用手动建立一个完整的 2D 渲染管线。最直接且健壮的方法是利用 MonoGame 提供的 BasicEffect 类 。   
+
+BasicEffect 是一个预制的特效（Effect），它提供了一套属性来管理渲染所需的 World、View 和 Projection 矩阵。通过在 DrawUserPrimitives 调用之前，将 tModLoader 游戏的相机矩阵 (Main.GameViewMatrix.TransformationMatrix) 和一个正确的正交投影矩阵（Orthographic Projection Matrix）赋值给 BasicEffect，可以确保顶点数据从世界空间到最终屏幕空间的正确转换。这种方法将手动平移的局限性替换为完整的矩阵变换，从而彻底解决了渲染错误。
+
+像素化渲染系统架构分析
+2.1. 渲染管线解构
+用户的 PixelRendererSystem 采用了一种经典的双通道离屏渲染技术来实现像素化效果。该过程可以被分解为以下几个关键步骤：
+
+第一通道（基础层预渲染）： 在 DrawToTargets 方法中，系统首先清空了用于渲染的实体列表 BehindProjectileDraw 和 AfterProjectileDraw。随后，它遍历所有活跃的弹幕，将实现了 IDrawPixelated 接口的弹幕根据其 Layer 属性，分别添加到这两个列表中 。接着，   
+
+BaseDrawPrimsToRenderTarget 方法被调用。该方法将渲染目标 (RenderTarget2D) 设置为 BaseBehindProjectileTarget 或 BaseAfterProjectileTarget，并使用 Main.spriteBatch.Begin() 启动一个默认的 SpriteBatch 绘制循环。在 Begin 调用中没有传递任何矩阵参数，这通常意味着它使用了默认的变换矩阵。然而，当后续的 Draw 调用发生时，它依然会受到 tModLoader 主游戏循环中预先设定的全局渲染状态的影响。用户的自定义绘制逻辑——无论是 spriteBatch 绘制还是 DrawUserPrimitives 绘制——都会在这个阶段执行，其目的是将所有需要像素化的内容以全分辨率绘制到离屏渲染目标上。
+
+第二通道（最终层缩放渲染）： 接下来，FinalDrawPrimsToRenderTarget 方法被调用。此方法将渲染目标切换到半分辨率的 RenderTarget2D (FinalBehindProjectileTarget 或 FinalAfterProjectileTarget)。它所做的事情仅仅是将第一通道中生成的全分辨率纹理 orig，以默认的参数绘制到这个新的半分辨率目标上。这是一个关键的降采样（down-sampling）步骤，它通过将一张高分辨率纹理映射到一个低分辨率的渲染目标上，自动生成了像素化效果。
+
+最终输出： 最后，在 DrawTarget_Projectiles 钩子函数中，系统将这两个半分辨率渲染目标绘制到主屏幕上。这里的关键在于，DrawBehindProjectile 和 DrawAfterProjectile 方法都正确地使用了 Main.GameViewMatrix.TransformationMatrix 来启动 SpriteBatch 。这确保了最终的像素化纹理能够正确地被定位和缩放到与游戏世界相机同步的位置。这种前后两个    
+
+SpriteBatch.Begin() 调用所使用的不同矩阵，正是理解该问题根源的关键线索。
+
+2.2. RenderTarget2D 与 ModSystem 的作用
+ModSystem 类是 tModLoader 提供的一种最佳实践，用于管理模组的全局逻辑、状态和事件钩子 。   
+
+PixelRendererSystem 正确地继承了此基类，并在 Load 方法中通过挂钩 On_Main.CheckMonoliths 和 On_Main.DrawProjectiles 等事件，将自定义的渲染逻辑集成到游戏主循环中。
+
+RenderTarget2D 是实现离屏渲染的核心工具 。它本质上是一个可供绘制的纹理，允许开发者将渲染结果存储到显存中，而不是直接显示在屏幕上。用户在    
+
+ResizeRenderTarget 方法中，正确地管理了 RenderTarget2D 实例的生命周期，通过调用 Dispose() 释放旧资源，再创建新的，这对于防止显存泄漏至关重要。
+
+2.3. 问题行为的初步观察
+Main.spriteBatch.Draw 和 Main.graphics.GraphicsDevice.DrawUserPrimitives 在 PixelRendererSystem 内部表现的差异，为我们提供了重要的线索。
+
+spriteBatch 方法在两个不同的上下文中都运行良好：在 BaseDrawPrimsToRenderTarget 中，它将精灵绘制到 RenderTarget2D；在 DrawBehindProjectile 中，它将 RenderTarget2D 绘制到屏幕上。这证明了 spriteBatch 在处理不同渲染目标和变换矩阵时，其内部抽象是可靠的 。   
+
+相比之下，DrawUserPrimitives 的失败表明它没有从 tModLoader 引擎的全局状态中继承任何变换信息。它以一种“原始”的方式工作，期待从外部获得所有必要的渲染状态。放大和错位表现直接指向了 World、View 和 Projection 三大矩阵的缺失 。   
+
+2D 图形渲染基础原理
+3.1. 图形渲染管线与坐标系
+为了深入理解问题，有必要回顾一下 2D 游戏中的图形渲染管线：
+
+本地空间（Local Space）： 这是模型的原始坐标系，例如，一个顶点在模型文件中的位置。它独立于任何世界位置或旋转 。   
+
+世界空间（World Space）： 这是一个全局坐标系，所有游戏对象都位于其中。一个物体的 World 矩阵将其顶点从本地空间转换到世界空间。在 tModLoader 中，玩家、弹幕等所有实体的位置都是以世界坐标表示的 。   
+
+视口空间（View Space）： 这是从相机视角观察的世界。一个 View 矩阵将世界坐标转换为视口坐标。在 tModLoader 中，Main.GameViewMatrix 扮演了这个角色，它根据玩家的位置和缩放来定义游戏世界的“相机”视图 。   
+
+裁剪空间（Clip Space）： 这是一个归一化的立方体，通常范围是 -1.0 到 1.0 的 x、y 和 z 轴。Projection 矩阵将视口坐标转换到裁剪空间，并决定哪些顶点可见 。   
+
+屏幕空间（Screen Space）： 这是最终的二维像素坐标系，对应于游戏窗口的像素。
+
+3.2. 变换矩阵的作用
+在 2D 渲染中，三种核心矩阵共同完成顶点坐标的最终转换：
+
+World 矩阵: 负责将局部坐标转换为世界坐标。它通常包含平移（位置）、旋转和缩放信息，用于放置和定向场景中的单个对象 。   
+
+View 矩阵: 负责将世界坐标转换为视口坐标。它模拟了“相机”的位置和朝向。Main.GameViewMatrix.TransformationMatrix 就是 tModLoader 中用于此目的的矩阵 。   
+
+Projection 矩阵: 负责将视口坐标转换为裁剪空间。对于 2D 游戏，通常使用正交投影矩阵（Orthographic Projection），因为它能保持平行线的平行关系，且物体的尺寸不会随离相机的远近而改变，这与透视投影不同 。   
+
+3.3. SpriteBatch 抽象与原生 DrawUserPrimitives 的对比
+理解用户遇到的问题的关键在于认识到 SpriteBatch 和 DrawUserPrimitives 之间的设计哲学差异。
+
+特性	SpriteBatch.Draw()	GraphicsDevice.DrawUserPrimitives()
+变换管理	高度抽象。Begin 方法接受一个变换矩阵，该矩阵随后应用于所有 Draw 调用。它将纹理的 2D 坐标映射到屏幕空间。	低级别。不提供任何内置变换。依赖于当前激活的 Effect 或 Shader 来执行所有矩阵运算。
+输入坐标	通常是世界坐标。 SpriteBatch 负责将这些坐标与 Begin 方法中指定的矩阵相乘，完成从世界空间到屏幕空间的转换。	期望输入任意坐标，但这些坐标必须由外部的 Effect 正确处理。如果缺乏 Effect，它们可能被直接解释为归一化的设备坐标（NDC），导致渲染错误。
+渲染上下文	必须在 Begin() 和 End() 之间调用，以将所有绘制操作批处理为一个高效的 GPU 调用。	可以随时调用，但必须在 Effect 的 Apply() 方法调用之后。每个调用通常对应一个独立的 GPU 绘制请求。
+性能	旨在通过批处理提高性能，特别适合大量小精灵的渲染。	适用于需要自定义顶点数据和渲染管线的高级场景（如自定义拖尾、粒子系统）。通常用于绘制由 VertexPositionColorTexture 等自定义顶点结构体定义的几何体。
+易用性	极高。开发者只需提供精灵位置、旋转、缩放等参数。	较低。需要手动创建和管理顶点数组，并负责设置和应用渲染状态，包括变换矩阵、着色器和混合状态等。
+
+导出到 Google 表格
+该表格清晰地揭示了问题的根源：SpriteBatch 封装了矩阵管理，而 DrawUserPrimitives 将此责任完全交给了开发者。
+
+根源分析：不完整的变换链
+4.1. 缺失的矩阵
+用户在 PixelRendererSystem 中对 Main.spriteBatch.Draw 的调用是正确的，因为它利用了 Main.GameViewMatrix.TransformationMatrix 这一关键参数 。然而，在    
+
+PrivateRender 函数中，Main.graphics.GraphicsDevice.DrawUserPrimitives 被调用时，其所在的渲染上下文中没有应用任何 View 或 Projection 矩阵 。   
+
+虽然用户尝试通过 Vector2 DrawPos = validPositions[i] + primitiveInfo.PositionsOffset - Main.screenPosition; 手动进行平移，但这只是一个不完整的转换。该计算仅从世界坐标中减去相机位置（Main.screenPosition），而完全忽略了 Main.GameViewMatrix 中可能包含的任何缩放或旋转分量 。因此，当这些未完全转换的顶点被传递给    
+
+DrawUserPrimitives 时，它们被 GPU 以一种未定义的方式处理。
+
+4.2. 放大与错位的逻辑推演
+不完整的平移： 用户代码中的 DrawPos 仅仅是一个简单的向量减法。它确实将世界坐标中的点相对相机进行了平移，但这种方法无法应对相机的缩放或旋转。
+
+默认的渲染状态： 当 DrawUserPrimitives 被调用而没有激活的 Effect 或着色器时，GPU 的默认渲染管线会接管。这个管线通常假设输入的顶点坐标已经处于归一化的设备坐标（NDC），即 x 和 y 坐标的范围是 -1.0 到 1.0。
+
+坐标系映射的灾难性失败： 用户的 DrawPos 向量的坐标值是以像素为单位的世界坐标，例如，一个 Vector2(100, 200)。当 GPU 错误地将 100 解释为 NDC 空间中的值时，它远远超出了 -1.0 到 1.0 的有效范围，导致了巨大的放大和扭曲。在典型的 1920x1080 屏幕上，将世界坐标直接解释为 NDC 会导致绘制范围远远超出可见视口。
+
+“四倍缩放”的成因分析： “四倍缩放”的现象可能来自两种因素的叠加。第一，用户代码在 ResetRenderTarget 中将 ScreenDivisor 设置为 1，这实际上取消了预期的半分辨率像素化效果。一个更可能的原因是，tModLoader 的 Main.GameViewMatrix 包含一个 2.0 的缩放因子，用于在 1080p 分辨率下实现 2x 缩放的渲染效果。当 DrawUserPrimitives 未能应用此 View 矩阵时，它丢失了这 2x 的缩放。同时，如果 Projection 矩阵也缺失，导致像素坐标被错误地解释为 NDC 坐标，这可能会引入另一个缩放因子。当 spriteBatch 在最终输出时正确应用了 GameViewMatrix 的 2x 缩放，而 DrawUserPrimitives 没有，这种对比会使得后者看起来异常巨大。
+
+4.3. SpriteBatch 反例
+SpriteBatch 的成功渲染行为是一个强有力的证据。当 Main.spriteBatch.Begin 被调用并传入正确的变换矩阵时，所有后续的 Draw 调用都会将提供的世界坐标，通过矩阵乘法：
+
+$$\text{final_position} = \text{vertex_position} \times \text{WorldMatrix} \times \text{ViewMatrix} \times \text{ProjectionMatrix}$$
+正确地转换到屏幕坐标 。用户在    
+
+DrawBehindProjectile 中正是这么做的，因此 FinalBehindProjectileTarget 纹理能够完美地显示在屏幕上 。这证实了    
+
+Main.GameViewMatrix 是实现正确相机跟踪的关键。
+
+正确实现原生绘制管线
+5.1. 解决方案概览：BasicEffect 的必要性
+BasicEffect 是 MonoGame 库中一个专门为简化 3D 和 2D 渲染而设计的类 。它为开发者提供了一个简单、直观的接口来设置和应用    
+
+World、View 和 Projection 矩阵，而无需编写自定义着色器。通过使用 BasicEffect，开发者可以轻松地将 DrawUserPrimitives 与游戏相机的坐标系同步，从而解决所有变换问题。
+
+5.2. 逐步重构
+以下是使用 BasicEffect 修复用户代码的详细步骤：
+
+实例化 BasicEffect： 在 PixelRendererSystem 的 Load 方法中，实例化 BasicEffect。由于它是一个渲染资源，也需要在 Unload 方法中进行清理。
+
+C#
+
+public class PixelRendererSystem : ModSystem
+{
+    //... (existing properties)
+    public static BasicEffect BaseEffect;
+
+    public override void Load()
+    {
+        if (Main.dedServ)
+            return;
+        //... (existing hooks)
+        BaseEffect = new BasicEffect(Main.graphics.GraphicsDevice);
+    }
+
+    public override void Unload()
+    {
+        if (!Main.dedServ)
+        {
+            BaseEffect?.Dispose();
+            BaseEffect = null;
+        }
+    }
+}
+配置矩阵（关键步骤）： 在 DrawToTargets 函数中，在调用 BaseDrawPrimsToRenderTarget 之前，设置 BasicEffect 的矩阵。
+
+World 矩阵: 对于 DrawUserPrimitives 绘制，通常使用 Matrix.Identity，因为顶点位置已经是世界坐标。
+
+View 矩阵: 这是修复问题的关键。必须使用 Main.GameViewMatrix.TransformationMatrix 来确保绘制与相机同步 。   
+
+Projection 矩阵: 同样至关重要。使用 Matrix.CreateOrthographicOffCenter 创建一个正交投影矩阵 。该矩阵将屏幕的像素坐标（0到屏幕宽高）映射到裁剪空间，从而避免了放大问题。   
+
+C#
+
+public static void DrawToTargets(On_Main.orig_CheckMonoliths orig)
+{
+    //... (existing code)
+
+    // Set the matrices for our BasicEffect
+    BaseEffect.World = Matrix.Identity;
+    BaseEffect.View = Main.GameViewMatrix.TransformationMatrix;
+    BaseEffect.Projection = Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, 0, 1);
+    BaseEffect.VertexColorEnabled = true; // Make sure vertex colors are enabled
+
+    //... (existing calls to BaseDrawPrimsToRenderTarget)
+}
+应用 Effect： 在 BaseDrawPrimsToRenderTarget 方法中，在绘制循环之前应用 BasicEffect。
+
+C#
+
+public static void BaseDrawPrimsToRenderTarget(RenderTarget2D target, List<IDrawPixelated> queuedEntities)
+{
+    if (queuedEntities.Count!= 0)
+    {
+        TestModUtilities.SwapToTarget(target);
+
+        // Apply the BasicEffect to the graphics pipeline
+        foreach (EffectPass pass in BaseEffect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+        }
+
+        // Begin the SpriteBatch for any regular sprite drawing within IDrawPixelated
+        // Note: This is an important distinction. Primitives are drawn outside of this begin/end block.
+        Main.spriteBatch.Begin();
+
+        foreach (IDrawPixelated primDraw in queuedEntities)
+        {
+            // The DrawPixelated method now needs to be able to use the configured BasicEffect
+            primDraw.DrawPixelated(Main.spriteBatch);
+        }
+
+        Main.spriteBatch.End();
+    }
+}
+重构顶点绘制方法： PrivateRender 函数需要修改，以确保它在正确的 Effect 下绘制。
+
+C#
+
+public static void PrivateRender(PrimitiveInfo primitiveInfo)
+{
+    //... (existing code to get validPositions and validRot)
+
+    // Apply our BasicEffect
+    foreach (EffectPass pass in BaseEffect.CurrentTechnique.Passes)
+    {
+        pass.Apply();
+    }
+
+    // Set the texture for the effect
+    Main.graphics.GraphicsDevice.Textures = TextureRegistry.ShizukuSwordTrail.Value;
+
+    // The vertex positions should now be in world space, relative to the game world.
+    // No manual screenPosition subtraction is needed here, as the View matrix handles it.
+    var vertices = AssignVerticesTrail(primitiveInfo, validPositions, validRot);
+
+    Main.graphics.GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleStrip,
+        vertices.ToArray(), 0,
+        vertices.Count - 2);
+}
+
+public static List<CustomVertexPositionColorTexture> AssignVerticesTrail(PrimitiveInfo primitiveInfo, List<Vector2> validPositions, List<float> Rot)
+{
+    List<CustomVertexPositionColorTexture> Vertexlist = new List<CustomVertexPositionColorTexture>();
+
+    for (int i = 0; i < validPositions.Count; i++)
+    {
+        // The vertex position should be in world coordinates.
+        // The matrices will handle the transformation to screen space.
+        Vector2 DrawPos = validPositions[i] + primitiveInfo.PositionsOffset;
+
+        //... (rest of the existing vertex creation logic)
+
+        Vertexlist.Add(new CustomVertexPositionColorTexture(
+            position: new Vector2(DrawPos.X, DrawPos.Y) - new Vector2(0, primitiveInfo.Width).RotatedBy(Rot[i] - primitiveInfo.RotateOffset),
+            color: DrawColor,
+            textureCoordinate: new Vector3(progress, 0, 0)
+        ));
+
+        Vertexlist.Add(new CustomVertexPositionColorTexture(
+            position: new Vector2(DrawPos.X, DrawPos.Y) + new Vector2(0, primitiveInfo.Width).RotatedBy(Rot[i] - primitiveInfo.RotateOffset),
+            color: DrawColor,
+            textureCoordinate: new Vector3(progress, 1, 0)
+        ));
+    }
+    return Vertexlist;
+}
+5.4. 关于像素化系统本身的说明
+用户在 ResizeRenderTarget 中将 ScreenDivisor 设置为 1。这导致 FinalBehindProjectileTarget 的尺寸与 BaseBehindProjectileTarget 相同（即全分辨率），从而有效地取消了像素化效果。为了实现预期的像素化效果，应将 ScreenDivisor 设置为 2。
+
+C#
+
+public static void ResizeRenderTarget()
+{
+    Main.QueueMainThreadAction(() =>
+    {
+        ResetRenderTarget(ref BaseBehindProjectileTarget, 1);
+        ResetRenderTarget(ref FinalBehindProjectileTarget, 2); // To get the half-resolution effect
+
+        ResetRenderTarget(ref BaseAfterProjectileTarget, 1);
+        ResetRenderTarget(ref FinalAfterProjectileTarget, 2); // To get the half-resolution effect
+    });
+}
+高级考量与最佳实践
+6.1. 资源管理
+用户对 RenderTarget2D 资源的管理方式值得称赞，通过 Dispose 方法释放了旧实例以防止显存泄漏 。同样的原则也适用于    
+
+BasicEffect。在 ModSystem 的 Load 方法中创建，并在 Unload 方法中释放，确保在模组卸载时不会留下悬空资源。
+
+6.2. 性能考量
+虽然 DrawUserPrimitives 本身是一个低级别且高性能的方法，但其在 RenderTarget2D 上进行的多次绘制操作可能会对性能造成影响。离屏渲染本质上是计算密集型任务 。一个更优化的方法是在可能的情况下将所有需要像素化的实体绘制到一个单一的    
+
+RenderTarget2D 上，从而最小化渲染目标的切换次数，因为每次切换都会带来性能开销。
+
+6.3. 自定义着色器集成
+BasicEffect 是一个出色的起点，但它仅提供了基本的着色功能（如颜色和纹理）。用户的代码中提到了 MiscShaderData，这表明他们可能最终希望使用自定义着色器来实现更复杂的视觉效果 。未来的演进路径是：   
+
+理解 BasicEffect 如何通过其矩阵属性来处理变换。
+
+创建一个自定义着色器（如 MGSFX 文件）。
+
+在着色器中声明 World、View 和 Projection 矩阵的 uniform 变量。
+
+在 PrivateRender 方法中，不再使用 BasicEffect，而是直接通过 Effect.Parameters 将 Main.GameViewMatrix.TransformationMatrix 和一个正交投影矩阵传递给自定义着色器。
+
+在着色器中，将输入的顶点位置与这些矩阵相乘，完成最终的转换。
+
+这个过程将从 BasicEffect 的抽象中迈出一步，获得对渲染管线的完全控制，为实现如自定义光照、粒子效果等高级图形技术奠定基础。
+
+结论与最终建议
+7.1. 结论
+本报告分析得出，用户在 tModLoader 中使用 DrawUserPrimitives 遇到的渲染异常，其根本原因在于未能手动为该低级别绘制调用提供完整的图形变换矩阵。SpriteBatch 作为一个高级抽象层，自动处理了这些复杂的矩阵运算，使得其渲染行为看起来“正确”。而 DrawUserPrimitives 需要开发者显式地设置 World、View 和 Projection 矩阵，否则顶点数据将无法从游戏世界坐标正确地映射到最终的屏幕像素。
+
+7.2. 最终建议
+为了彻底解决此问题并为未来的图形编程打下坚实基础，报告提出了以下明确的行动建议：
+
+使用 BasicEffect 封装矩阵： 在 ModSystem 中实例化 BasicEffect，并利用它来管理 World、View 和 Projection 矩阵，简化渲染状态的设置。
+
+同步游戏相机： 将 BasicEffect 的 View 属性设置为 Main.GameViewMatrix.TransformationMatrix，确保自定义绘制与游戏相机视图完全同步。
+
+启用正交投影： 将 BasicEffect 的 Projection 属性设置为 Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, 0, 1)，以将像素坐标正确地映射到裁剪空间，避免放大和扭曲。
+
+修正像素化效果： 在 ResizeRenderTarget 方法中，将 FinalBehindProjectileTarget 和 FinalAfterProjectileTarget 的 ScreenDivisor 参数从 1 修改为 2，以实现预期的半分辨率像素化效果。
+
+优化性能： 考虑将所有需要像素化渲染的实体合并到一个 RenderTarget2D 上进行绘制，以减少渲染目标切换带来的性能开销。
+
+通过遵循这些建议，用户将不仅能够修复当前的渲染问题，还将获得对 2D 游戏图形管线更深层次的理解，为未来的模组开发奠定坚实的技术基础。

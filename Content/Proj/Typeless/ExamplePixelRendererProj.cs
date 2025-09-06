@@ -2,8 +2,10 @@
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.Graphics.Shaders;
 using Terraria.ID;
 using Terraria.ModLoader;
+using TestMod.Assets;
 using TestMod.Core.Graphics.PixelRenderingSystem;
 using TestMod.Core.Graphics.Primitives;
 using TestMod.Core.Utilities;
@@ -13,7 +15,7 @@ namespace TestMod.Content.Proj.Typeless
     public class ExamplePixelRendererProj : ModProjectile, IDrawPixelated, ILocalizedModType
     {
         // 设置绘制图层到弹幕前方
-        public DrawhookLayer Layer => DrawhookLayer.BehindProjectile;
+        public DrawhookLayer Layer => DrawhookLayer.AfterProjectile;
 
         public override void SetStaticDefaults()
         {
@@ -33,6 +35,8 @@ namespace TestMod.Content.Proj.Typeless
             Projectile.tileCollide = false;
             Projectile.Opacity = 0f;
             Projectile.ignoreWater = true;
+
+            Projectile.TMGProj().UsePixelRendering = true;
         }
 
         public override void AI()
@@ -47,6 +51,12 @@ namespace TestMod.Content.Proj.Typeless
         public void DrawPixelated(SpriteBatch spriteBatch)
         {
             // 拖尾绘制
+            /*
+            GameShaders.Misc["TestMod:FadedUVMapStreak"].SetShaderTexture(TextureRegistry.ShizukuSwordTrail, 1);
+            PrimitiveInfo primitiveInfo = new(Projectile.oldPos, new Vector2(Projectile.width / 2, Projectile.height / 2), Color.White, 35, Projectile.oldRot, MathHelper.PiOver4, GameShaders.Misc["TestMod:FadedUVMapStreak"], false, true);
+            PrimitiveRenderer.RenderTrail(primitiveInfo);
+            */
+            GameShaders.Misc["TestMod:StandardPrimitiveShader"].SetShaderTexture(TextureRegistry.ShizukuSwordTrail);
             PrimitiveInfo primitiveInfo = new(Projectile.oldPos, new Vector2(Projectile.width / 2, Projectile.height / 2), Color.White, 35, Projectile.oldRot, MathHelper.PiOver4, null, false, true);
             PrimitiveRenderer.RenderTrail(primitiveInfo);
         }

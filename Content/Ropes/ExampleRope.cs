@@ -1,4 +1,5 @@
 ﻿using Microsoft.Xna.Framework;
+using System;
 using Terraria;
 using Terraria.ModLoader;
 using Terraria.ModLoader.Config;
@@ -48,16 +49,24 @@ namespace TestMod.Content.Ropes
 
             Index = ProjIndex;
         }
-
+        public float Wave = 0;
         public override void Update()
         {
-            // Segments[0].FixedInPlace = true;
             
+            // Segments[0].FixedInPlace = true;
+            Wave += 0.05f;
+            Gravity = new Vector2(0, 5);
+            float alphaFactor = (float)Math.Sin(Wave) * 1f;
+            Gravity = Gravity.RotatedBy(alphaFactor);
+            MovementSpeedDampingCoefficient = 0.72f;
+            ConstraintSteps = 35;
+
             if (Main.projectile[Index].active)
                 Segments[0].Position = Main.projectile[Index].Center;
             else
                 ShouldKill = true;
-            
+
+            // Main.NewText("Gravity  : " + Gravity);
         }
     }
 }

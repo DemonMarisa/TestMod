@@ -46,7 +46,8 @@ VertexShaderOutput VertexShaderFunction(in VertexShaderInput input)
 // Returns the direct output from the primitive's specified color value. Nothing fancy.
 float4 PixelShaderFunction(VertexShaderOutput input) : COLOR0
 {
-    float4 color = input.TextureCoordinates;
+    float2 texCoord = input.TextureCoordinates.xy;
+    float4 color = tex2D(uImage1, texCoord);
     return color;
 }
 

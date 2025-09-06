@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework.Graphics;
+﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using System;
 using System.Collections.Generic;
@@ -19,6 +20,7 @@ namespace TestMod.Assets.Effects
         // 用于法杖发射弹幕的shader
         public static Effect StandardPrimitiveShader;
 
+        public static Effect FadedUVMapStreak;
         public static void LoadShaders()
         {
             if (Main.dedServ)
@@ -26,13 +28,16 @@ namespace TestMod.Assets.Effects
 
             // Shorthand to load shaders immediately.
             // Strings provided to LoadShader are the .xnb file paths.
-            Effect LoadShader(string path)
+            static Effect LoadShader(string path)
             {
                 return TestMod.Instance.Assets.Request<Effect>($"{ShaderPath}{path}", AssetRequestMode.ImmediateLoad).Value;
             }
 
             StandardPrimitiveShader = LoadShader("StandardPrimitiveShader");
             RegisterMiscShader(StandardPrimitiveShader, "PrimitivePass", "StandardPrimitiveShader");
+
+            FadedUVMapStreak = LoadShader("FadedUVMapStreak");
+            RegisterMiscShader(FadedUVMapStreak, "TrailPass", "FadedUVMapStreak");
         }
 
         public static void RegisterMiscShader(Effect shader, string passName, string registrationName)
