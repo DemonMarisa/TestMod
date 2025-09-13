@@ -21,6 +21,16 @@ namespace TestMod.Assets.Effects
         public static Effect StandardPrimitiveShader;
 
         public static Effect FadedUVMapStreak;
+
+        // 测试用灰度shader
+        public static Effect npcEffect;
+        // 测试用彩虹shader
+        public static Effect RainbowScale;
+        // 测试用白色描边shader
+        public static Effect WhiteEdge;
+
+        public static Effect MetaballShader;
+
         public static void LoadShaders()
         {
             if (Main.dedServ)
@@ -38,6 +48,22 @@ namespace TestMod.Assets.Effects
 
             FadedUVMapStreak = LoadShader("FadedUVMapStreak");
             RegisterMiscShader(FadedUVMapStreak, "TrailPass", "FadedUVMapStreak");
+            /*
+            // These two shaders are often (but not always) used together.
+            MetaballEdgeShader = LoadShader("Metaballs/MetaballEdgeShader");
+            RegisterMiscShader(MetaballEdgeShader, "ParticlePass", "MetaballEdge");
+            */
+            npcEffect = LoadShader("GrayScale");
+            RegisterMiscShader(npcEffect, "Test", "GrayScale");
+
+            RainbowScale = LoadShader("RainbowScale");
+            RegisterMiscShader(RainbowScale, "Rainbow", "RainbowScale");
+
+            WhiteEdge = LoadShader("WhiteEdge");
+            RegisterMiscShader(RainbowScale, "Edge", "WhiteEdge");
+
+            MetaballShader = LoadShader("MetaBallShader");
+            RegisterMiscShader(MetaballShader, "TestModMetalBallPass", "MetaBallShader");
         }
 
         public static void RegisterMiscShader(Effect shader, string passName, string registrationName)

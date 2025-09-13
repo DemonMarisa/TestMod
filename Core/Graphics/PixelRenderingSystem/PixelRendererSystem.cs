@@ -50,7 +50,11 @@ namespace TestMod.Core.Graphics.PixelRenderingSystem
             ResizeRenderTarget();
         }
         #endregion
-
+        public override void Unload()
+        {
+            On_Main.CheckMonoliths -= DrawToTargets;
+            On_Main.DrawProjectiles -= DrawTarget_Projectiles;
+        }
         #region 获取渲染信息
 
         public static void DrawToTargets(On_Main.orig_CheckMonoliths orig)
@@ -124,16 +128,16 @@ namespace TestMod.Core.Graphics.PixelRenderingSystem
         {
             Main.QueueMainThreadAction(() =>
             {
-                if (BehindProjectileTarget != null && !BehindProjectileTarget.IsDisposed)
-                    BehindProjectileTarget.Dispose();
-
-                BehindProjectileTarget = new RenderTarget2D(Main.graphics.GraphicsDevice, Main.screenWidth / 2, Main.screenHeight / 2);
-
-                if (AfterProjectileTarget != null && !AfterProjectileTarget.IsDisposed)
-                    AfterProjectileTarget.Dispose();
-
-                AfterProjectileTarget = new RenderTarget2D(Main.graphics.GraphicsDevice, Main.screenWidth / 2, Main.screenHeight / 2);
+                ResetRenderTargets(ref BehindProjectileTarget);
+                ResetRenderTargets(ref AfterProjectileTarget);
             });
+        }
+
+        public static void ResetRenderTargets(ref RenderTarget2D renderTarget2d)
+        {
+            if (renderTarget2d != null && !renderTarget2d.IsDisposed)
+                renderTarget2d.Dispose();
+            renderTarget2d = new RenderTarget2D(Main.graphics.GraphicsDevice, Main.screenWidth / 2, Main.screenHeight / 2);
         }
         #endregion
 
@@ -149,7 +153,7 @@ namespace TestMod.Core.Graphics.PixelRenderingSystem
         {
             if (BehindProjectileDraw.Count > 0)
             {
-                Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Main.GameViewMatrix.TransformationMatrix);
+                Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Main.GameViewMatrix.TransformationMatrix);
                 Main.spriteBatch.Draw(BehindProjectileTarget, Vector2.Zero, null, Color.White, 0, Vector2.Zero, 2f, SpriteEffects.None, 0);
                 Main.spriteBatch.End();
             }
@@ -159,7 +163,7 @@ namespace TestMod.Core.Graphics.PixelRenderingSystem
         {
             if (AfterProjectileDraw.Count > 0)
             {
-                Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Main.GameViewMatrix.TransformationMatrix);
+                Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Main.GameViewMatrix.TransformationMatrix);
                 Main.spriteBatch.Draw(AfterProjectileTarget, Vector2.Zero, null, Color.White, 0, Vector2.Zero, 2f, SpriteEffects.None, 0);
                 Main.spriteBatch.End();
             }

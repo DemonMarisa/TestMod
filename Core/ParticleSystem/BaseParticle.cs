@@ -68,7 +68,7 @@ namespace TestMod.Core.ParticleSystem
             Time = 0;
             // 如果粒子数量过多，则清除第一个粒子并添加
             if (BaseParticleManager.ActiveParticles.Count > TestConfig.Instance.ParticleLimit)
-                BaseParticleManager.ActiveParticles.First();
+                BaseParticleManager.ActiveParticles.RemoveAt(0);
 
             // 用于控制总数的列表
             BaseParticleManager.ActiveParticles.Add(this);

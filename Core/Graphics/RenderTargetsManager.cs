@@ -2,11 +2,13 @@
 using Terraria;
 using Terraria.ModLoader;
 using TestMod.Core.Graphics.PixelRenderingSystem;
+using TestMod.Core.MetaBalls;
 
 namespace TestMod.Core.Graphics
 {
     public class RenderTargetsManager : ModSystem
     {
+        public static bool ScreenSizeChanged = false;
         public Vector2 oldScreenSize;
         public static bool NoViewMatrixPrims = false;
         public override void PostUpdateEverything()
@@ -21,10 +23,20 @@ namespace TestMod.Core.Graphics
                 Vector2 newScreenSize = new Vector2(Main.screenWidth, Main.screenHeight);
                 if (oldScreenSize != newScreenSize)
                 {
-                    PixelRendererSystem.ResizeRenderTarget();
+                    ScreenSizeChanged = true;
+                    AllResizeRenderTarget();
                 }
                 oldScreenSize = newScreenSize;
+                if (oldScreenSize == newScreenSize)
+                {
+                    ScreenSizeChanged = false;
+                }
             }
+        }
+
+        public static void AllResizeRenderTarget()
+        {
+            PixelRendererSystem.ResizeRenderTarget();
         }
     }
 }

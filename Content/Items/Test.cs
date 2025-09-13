@@ -11,6 +11,7 @@ using Terraria.ModLoader;
 using TestMod.Content.Proj.Typeless;
 using TestMod.Core.GlobalInstances.Players.DrawLayer;
 using TestMod.Core.Graphics.PixelRenderingSystem;
+using TestMod.Core.Metaballs;
 using TestMod.Core.Physics.RopeSystem;
 using TestMod.Core.Utilities;
 
@@ -41,7 +42,7 @@ namespace TestMod.Content.Items
         public override bool AltFunctionUse(Player player) => true;
         public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback)
         {
-            Projectile.NewProjectile(source, Main.MouseWorld, Vector2.Zero, ModContent.ProjectileType<ExamplePixelRendererProj>(),0,0,player.whoAmI);
+            // Projectile.NewProjectile(source, Main.MouseWorld, Vector2.Zero, ModContent.ProjectileType<ExampleMetaBallProj>(),0,0,player.whoAmI);
             return false;
         }
         public override bool? UseItem(Player player)
@@ -66,7 +67,15 @@ namespace TestMod.Content.Items
                 RopeManager.ActiveRope[i].ShouldKill = true;
             }
             */
-            Main.NewText("BehindProjectileTarget : " + PixelRendererSystem.BehindProjectileTarget.Width + PixelRendererSystem.BehindProjectileTarget.Height);
+
+            Vector2 vector = Main.MouseWorld - player.Center;
+            vector = vector.SafeNormalize(Vector2.UnitY) * 4;
+
+            for (int i = 0; i < 300; i++)
+            {
+                new BaseMetaBall(player.Center + vector * i + new Vector2(Main.rand.Next(-10, 10), Main.rand.Next(-10, 10)), new Vector2(1f, 0).RotatedBy(Main.rand.NextFloat(-6, 6)) * Main.rand.NextFloat(0, 1), 0.25f, Main.rand.Next(120, 240)).Spawn();
+            }
+
             return true;
         }
     }

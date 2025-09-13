@@ -23,6 +23,7 @@ namespace TestMod.Assets
         public static Asset<Texture2D> WhiteCube { get; private set; }
         public static Asset<Texture2D> WhiteCircle { get; private set; }
         public static Asset<Texture2D> InvisibleProj { get; private set; }
+        public static Asset<Texture2D> StreamGougeTexture { get; private set; }
         #endregion
         #endregion
 
@@ -35,6 +36,8 @@ namespace TestMod.Assets
             WhiteCube = ModContent.Request<Texture2D>($"{TexturesPath}/WhiteCube", AssetRequestMode.ImmediateLoad);
             WhiteCircle = ModContent.Request<Texture2D>($"{TexturesPath}/WhiteCircle", AssetRequestMode.ImmediateLoad);
             InvisibleProj = ModContent.Request<Texture2D>($"{TexturesPath}/InvisibleProj", AssetRequestMode.ImmediateLoad);
+
+            StreamGougeTexture = ModContent.Request<Texture2D>($"{ExtraTexturesPath}/BackGrounds/StreamGougeLayer", AssetRequestMode.ImmediateLoad);
         }
 
         public override void Unload()
@@ -46,6 +49,7 @@ namespace TestMod.Assets
             WhiteCircle = null;
 
             InvisibleProj = null;
+            StreamGougeTexture = null;
         }
         #endregion
     }

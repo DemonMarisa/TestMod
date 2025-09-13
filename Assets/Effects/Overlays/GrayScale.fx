@@ -8,7 +8,13 @@ float4 PixelShaderFunction(float2 coords : TEXCOORD0) : COLOR0
         return color;
         // 灰度 = r*0.3 + g*0.59 + b*0.11
     float gs = dot(float3(0.3, 0.59, 0.11), color.rgb);
-    return float4(gs, gs, gs, color.a);
+    
+    if (gs > 0.5)
+        return float4(1, 1, 1, 1);
+    else
+        return float4(0, 0, 0, 1);
+    
+    // return float4(gs, gs, gs, color.a);
 }
 
 technique Technique1

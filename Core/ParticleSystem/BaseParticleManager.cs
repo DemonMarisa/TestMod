@@ -71,14 +71,18 @@ namespace TestMod.Core.ParticleSystem
             orig(self);
 
             #region 渲染粒子
-            for (int i = 0; i < ActiveParticles.Count; i++)
+
+            if (ActiveParticles.Count != 0)
             {
-                Main.spriteBatch.Begin(SpriteSortMode.Deferred, ActiveParticles[i].BlendState, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
+                for (int i = 0; i < ActiveParticles.Count; i++)
+                {
+                    Main.spriteBatch.Begin(SpriteSortMode.Deferred, ActiveParticles[i].BlendState, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 
-                ActiveParticles[i].Draw(Main.spriteBatch);
+                    ActiveParticles[i].Draw(Main.spriteBatch);
 
-                Main.spriteBatch.End();
-            }
+                    Main.spriteBatch.End();
+                }
+            }            
             #endregion
         }
     }

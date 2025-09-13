@@ -23,5 +23,12 @@ namespace TestMod.Core.Utilities
         {
             Main.spriteBatch.Begin(SpriteSortMode.Deferred, blendState, samplerState, DepthStencilState.None, RasterizerState.CullNone, null, matrix);
         }
+
+        public static void ResizeRenderTarget(ref RenderTarget2D rt2d)
+        {
+            rt2d?.Dispose();
+            rt2d = new RenderTarget2D(Main.graphics.GraphicsDevice, Main.screenWidth, Main.screenHeight);
+        }
+
     }
 }

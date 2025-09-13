@@ -113,5 +113,63 @@ namespace TestMod.Core.Utilities
             gD.Clear(Color.Transparent);
             return true;
         }
+
+        public static float AngleLerp2(this float curAngle, float targetAngle, float amount)
+        {
+            float angle;
+            // 处理顺时针旋转
+            // 看不懂自己拿笔画一下就行了
+            // 核心就是避开从PI到-PI的跳变
+            if (targetAngle < curAngle)
+            {
+                // 计算一条“绕远”的路径：将目标角度加上 2π，相当于逆时针多绕一圈
+                float num = targetAngle + (float)Math.PI * 2f;
+
+                // 关键比较：判断哪条路径更短
+                // (num - curAngle)：绕远路径的差值（逆时针一大圈）
+                // (curAngle - targetAngle)：正常反向路径的差值（顺时针一小段）
+                angle = (num - curAngle > curAngle - targetAngle)
+                    ? MathHelper.Lerp(curAngle, targetAngle, amount) // 如果反向路径更短，则直接向后（顺时针）插值
+                    : MathHelper.Lerp(curAngle, num, amount);       // 如果绕远路径更短（理论上不会），则向前（逆时针）插值一大圈
+            }
+            // 处理逆时针旋转
+            else
+            {
+                if (!(targetAngle > curAngle))
+                    return curAngle;
+
+
+                // 计算一条“绕远”的路径：将目标角度减去 2π，相当于顺时针多绕一圈
+                float num = targetAngle - (float)Math.PI * 2f;
+
+                // 关键比较：判断哪条路径更短
+                // (targetAngle - curAngle)：正常正向路径的差值（逆时针一小段）
+                // (curAngle - num)：绕远路径的差值（顺时针一大圈）
+                angle = (targetAngle - curAngle > curAngle - num)
+                    ? MathHelper.Lerp(curAngle, num, amount)        // 如果绕远路径更短，则向后（顺时针）插值一大圈
+                    : MathHelper.Lerp(curAngle, targetAngle, amount); // 如果正向路径更短，则直接向前（逆时针）插值
+            }
+
+            return MathHelper.WrapAngle(angle);
+        }
+
+        // 与上一个函数类似, 但是这个函数是匀速旋转
+        public static float AngleTowards2(this float curAngle, float targetAngle, float maxChange)
+        {
+            curAngle = MathHelper.WrapAngle(curAngle);
+            targetAngle = MathHelper.WrapAngle(targetAngle);
+            if (curAngle < targetAngle)
+            {
+                if (targetAngle - curAngle > (float)Math.PI)
+                    curAngle += (float)Math.PI * 2f;
+            }
+            else if (curAngle - targetAngle > (float)Math.PI)
+            {
+                curAngle -= (float)Math.PI * 2f;
+            }
+
+            curAngle += MathHelper.Clamp(targetAngle - curAngle, 0f - maxChange, maxChange);
+            return MathHelper.WrapAngle(curAngle);
+        }
     }
 }

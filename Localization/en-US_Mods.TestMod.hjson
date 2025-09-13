@@ -30,6 +30,7 @@ Projectiles: {
 	TestBlueAura.DisplayName: Test Blue Aura
 	ExamplePixelRendererProj.DisplayName: Example Pixel Renderer Proj
 	ExampleRopeProj.DisplayName: Example Rope Proj
+	ExampleMetaBallProj.DisplayName: Example Meta Ball Proj
 }
 
 Configs: {

@@ -41,10 +41,11 @@ namespace TestMod.Content.Proj.Typeless
 
         public override void AI()
         {
+            Projectile.timeLeft = 180;
             // 跟随鼠标的AI
             Vector2 newpos = Vector2.Lerp(Projectile.Center, Main.MouseWorld, 0.5f);
-            Projectile.velocity = (newpos - Projectile.Center).SafeNormalize(Vector2.UnitY) * 18f;
-            Projectile.rotation = Projectile.velocity.ToRotation() + MathHelper.PiOver4;
+            Projectile.velocity = Projectile.rotation.ToRotationVector2() * 6;
+            Projectile.rotation = Projectile.rotation.AngleTowards(Projectile.AngleTo(Main.MouseWorld), 1f);
         }
 
         // 如果你要渲染像素化拖尾，必须在这个接口处实现
@@ -57,8 +58,19 @@ namespace TestMod.Content.Proj.Typeless
             PrimitiveRenderer.RenderTrail(primitiveInfo);
             */
             GameShaders.Misc["TestMod:StandardPrimitiveShader"].SetShaderTexture(TextureRegistry.ShizukuSwordTrail);
-            PrimitiveInfo primitiveInfo = new(Projectile.oldPos, new Vector2(Projectile.width / 2, Projectile.height / 2), Color.White, 35, Projectile.oldRot, MathHelper.PiOver4, null, false, true);
+            PrimitiveInfo primitiveInfo = new(Projectile.oldPos, new Vector2(Projectile.width / 2, Projectile.height / 2), new Color(255, 255, 255, 0), 35, Projectile.oldRot, MathHelper.PiOver4, null, false, true);
             PrimitiveRenderer.RenderTrail(primitiveInfo);
+
+            Texture2D texture = TextureAssets.Projectile[Projectile.type].Value;
+            Vector2 drawPosition = Projectile.Center - Main.screenPosition;
+            float drawRotation = Projectile.rotation + (Projectile.spriteDirection == -1 ? MathHelper.Pi : 0f);
+            Vector2 rotationPoint = texture.Size() / 2f;
+            SpriteEffects flipSprite = (Projectile.spriteDirection * Main.player[Projectile.owner].gravDir == -1) ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+
+            // 这里位置与缩放x0.5f是必须的，因为渲染画布是半分辨率，你也可以使用矩阵变换，但是那样太繁琐了
+            // 同时不能调用原版Main中的spritebatch，因为原版的渲染管线矩阵变换有些问题，我也不是很清楚具体原因
+            // 如果调用原版提供的spritebatch绘制，那么会导致渲染结果异常
+            spriteBatch.Draw(texture, drawPosition * 0.5f, null, Color.White, drawRotation, rotationPoint, Projectile.scale * Main.player[Projectile.owner].gravDir * 0.5f, flipSprite, 0f);
         }
 
         // 如果你要渲染常规拖尾，那可以在其他地方实现
@@ -67,8 +79,10 @@ namespace TestMod.Content.Proj.Typeless
         {
             // 拖尾绘制
             // 常规材质绘制
+            /*
             Texture2D texture = TextureAssets.Projectile[Projectile.type].Value;
             Projectile.BaseProjPreDraw(texture, lightColor, MathHelper.ToRadians(7));
+            */
             return false;
         }
     }
